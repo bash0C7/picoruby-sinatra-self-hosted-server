@@ -19,7 +19,7 @@ MRuby::Gem::Specification.new("picoruby-sinatra-self-hosted-server") do |spec|
   spec.add_dependency "picoruby-loaderror-reset",
                       gemdir: File.join(dir, "sub", "picoruby-loaderror-reset")
   # 既定のserver。run!がRackup::Handler.pickで引く登録簿も持つ
-  spec.add_dependency "picobrick", github: "bash0C7/picobrick", branch: "main"
+  spec.add_dependency "picoruby-picobrick", github: "bash0C7/picobrick", branch: "main"
 
   # PicoRubyはmrubyのcore gemをpicoruby-mrubyの下に持つ(sinatra-coversのmrbgem.rakeと同じ解決)
   mruby_gems = File.join(MRUBY_ROOT, "mrbgems", "picoruby-mruby", "lib", "mruby", "mrbgems")

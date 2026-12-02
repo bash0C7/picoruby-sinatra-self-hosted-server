@@ -27,13 +27,13 @@ The order matters, and these must not come before this gem:
   `picoruby-sinatra-covers`) defines a no-op `require` only when none
   exists yet; with `picoruby-require` first, the VM fails to start with
   `cannot load such file -- mustermann/error`.
-- `picoruby-socket` or `picobrick` as entries of their own. This gem pulls
+- `picoruby-socket` or `picoruby-picobrick` as entries of their own. This gem pulls
   them in after `picoruby-sinatra-covers`.
 
 `picoruby-securerandom` must come before `picoruby-sinatra-covers`, which
 calls `SecureRandom.hex` while it loads.
 
-This gem depends on `picoruby-sinatra-covers`, `picobrick` (fetched from
+This gem depends on `picoruby-sinatra-covers`, `picoruby-picobrick` (fetched from
 GitHub), `mruby-errno`, and `mruby-io`.
 
 ## Usage
