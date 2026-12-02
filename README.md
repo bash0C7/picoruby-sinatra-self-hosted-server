@@ -5,45 +5,40 @@ Self-hosted Sinatra (`App.run!`) for
 [picobrick](https://github.com/bash0C7/picobrick).
 
 [`picoruby-sinatra-covers`](https://github.com/udzura/picoruby-sinatra-covers)
-(Sinatra on PicoRuby) explicitly leaves the self-hosted server
-(`App.run!`) out of scope. This gem fills that gap: Sinatra 4.2.1's
-`run!` looks up a handler with `Rackup::Handler.pick(server)` (picobrick
-defines it and registers itself there), announces startup with `warn`, and - if
-`traps` is true - wires up `at_exit`/`trap` for shutdown and rescues
-`Errno::EADDRINUSE`. This gem supplies those pieces and picks sane
-PicoRuby-appropriate defaults.
+brings Sinatra 4.2.1's `Sinatra::Base` to PicoRuby and leaves the
+self-hosted server out of scope. This gem makes `App.run!` start picobrick.
 
 ## Installation
 
+In your PicoRuby build config:
+
 ```ruby
-conf.gem github: 'bash0C7/picoruby-sinatra-self-hosted-server', branch: 'main'
+conf.gembox "mruby-posix"
+conf.gembox "minimum"
+conf.gem core: "picoruby-bin-picoruby"
+conf.gem github: "bash0C7/picoruby-securerandom", branch: "main"
+conf.gem github: "udzura/picoruby-sinatra-covers"
+conf.gem github: "bash0C7/picoruby-sinatra-self-hosted-server", branch: "main"
 ```
 
-## Dependencies
+The order matters, and these must not come before this gem:
 
-- [`picoruby-sinatra-covers`](https://github.com/udzura/picoruby-sinatra-covers)
-- [`picobrick`](https://github.com/bash0C7/picobrick) - **must be
-  checked out as a sibling directory of this gem** (this gem's own
-  `mrbgem.rake` resolves it with `File.join(dir, "..", "picobrick")`, so
-  it never assumes anything about the consuming project's own directory
-  layout)
-- `mruby-errno` (`Errno::EADDRINUSE`), `mruby-io` (`Kernel#warn`'s `$stderr`)
+- `picoruby-require`, so not the `core` gembox. `mruby-mustermann` (from
+  `picoruby-sinatra-covers`) defines a no-op `require` only when none
+  exists yet; with `picoruby-require` first, the VM fails to start with
+  `cannot load such file -- mustermann/error`.
+- `picoruby-socket` or `picobrick` as entries of their own. This gem pulls
+  them in after `picoruby-sinatra-covers`.
 
-Consumers must **not** also register `picoruby-socket` or `picobrick` as
-independent top-level `conf.gem`
-entries in their own build_config - PicoRuby's `mrbgem.rake` init order
-is decided by `conf.gem` declaration order (via topological sort, which
-never revisits an already-registered gem), so an independent entry for
-one of these would take priority over this gem's own dependency chain
-and break `picoruby-loaderror-reset`'s positioning silently (see below).
+`picoruby-securerandom` must come before `picoruby-sinatra-covers`, which
+calls `SecureRandom.hex` while it loads.
+
+This gem depends on `picoruby-sinatra-covers`, `picobrick` (fetched from
+GitHub), `mruby-errno`, and `mruby-io`.
 
 ## Usage
 
 ```ruby
-require 'sinatra/base'
-require 'sinatra_covers'
-require 'sinatra_self_hosted_server'
-
 class App < Sinatra::Base
   get "/hello/:name" do
     "Hello, #{params[:name]}"
@@ -53,48 +48,32 @@ end
 App.run!
 ```
 
-That's it - no app-side changes needed. This gem sets these `Sinatra::Base`
-defaults (an app can still override them with its own `set`):
+```sh
+$ picoruby app.rb &
+== Sinatra (v4.2.1) has taken the stage on 4567 for production with backup from Picobrick
+$ curl http://127.0.0.1:4567/hello/picobrick
+Hello, picobrick
+```
 
-| Setting | Value | Why |
-|---|---|---|
-| `server` | `%w[picobrick]` | Sinatra's own default is `%w[webrick]`, which doesn't exist here |
-| `traps` | `false` | PicoRuby's `Kernel` has no `at_exit`; a fake one isn't manufactured here |
+The gems are loaded when the VM starts, so the app needs no `require`.
 
-It also defines `Kernel#warn` (writing to `$stderr`) if the VM doesn't
-already have one, since `run!` uses it to announce startup
-(`== Sinatra ... has taken the stage on <port> ... with backup from
-Picobrick`).
+This gem sets these `Sinatra::Base` defaults; an app can override them with
+its own `set`:
+
+| Setting | Value |
+|---|---|
+| `server` | `%w[picobrick]` |
+| `traps` | `false` (PicoRuby's `Kernel` has no `at_exit`) |
+
+It also defines `Kernel#warn` (writing to `$stderr`) when the VM has none.
 
 ## Bundled: picoruby-loaderror-reset
 
-`picoruby-require` unconditionally (re)defines `LoadError <
-StandardError`. `picoruby-sinatra-covers` defines its own `LoadError`
-too (guarded by `unless Object.const_defined?(:LoadError)` since
-[its PR #6](https://github.com/udzura/picoruby-sinatra-covers/pull/6),
-with the correct `LoadError < ScriptError` ancestry) - but this build's
-gem init order always runs `picoruby-sinatra-covers` before
-`picoruby-require` (see `mrbgem.rake`'s dependency ordering below), so
-`picoruby-require`'s unconditional redefinition still collides with
-whatever `picoruby-sinatra-covers` already defined, superclass
-mismatch or not. Guarding one side isn't enough when the other side
-never checks. `sub/picoruby-loaderror-reset` is a tiny gem
-(`Object.send(:remove_const, :LoadError) if
-Object.const_defined?(:LoadError)`) that this gem depends on and
-positions, via mrbgem dependency ordering, right after
-`picoruby-sinatra-covers` and before `picoruby-require` - clearing
-whatever `picoruby-sinatra-covers` defined so `picoruby-require`'s
-redefinition lands clean. It depends on nothing but
-`picoruby-sinatra-covers`, is not published on its own, and travels
-with this gem.
-
-## Testing
-
-This gem doesn't carry an automated test suite: its own contribution
-(`run!`'s handler pick, `warn`, `traps` defaults) is a thin layer over
-`Sinatra::Base` and `App.run!`, with no deterministic input/output of
-its own to assert on. Check it by actually running `App.run!` and
-hitting it, in whatever app embeds this gem.
+`picoruby-require` defines `LoadError < StandardError` unconditionally,
+after `picoruby-sinatra-covers` has defined its own `LoadError`, which ends
+in a superclass mismatch. `sub/picoruby-loaderror-reset` removes the
+`LoadError` constant between the two. This gem places it right after
+`picoruby-sinatra-covers` through its dependency order.
 
 ## License
 
