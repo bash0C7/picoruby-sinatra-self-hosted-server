@@ -8,7 +8,7 @@ Self-hosted Sinatra (`App.run!`) for
 (Sinatra on PicoRuby) explicitly leaves the self-hosted server
 (`App.run!`) out of scope. This gem fills that gap: Sinatra 4.2.1's
 `run!` looks up a handler with `Rackup::Handler.pick(server)` (picobrick
-registers itself there), announces startup with `warn`, and - if
+defines it and registers itself there), announces startup with `warn`, and - if
 `traps` is true - wires up `at_exit`/`trap` for shutdown and rescues
 `Errno::EADDRINUSE`. This gem supplies those pieces and picks sane
 PicoRuby-appropriate defaults.
@@ -22,16 +22,15 @@ conf.gem github: 'bash0C7/picoruby-sinatra-self-hosted-server', branch: 'main'
 ## Dependencies
 
 - [`picoruby-sinatra-covers`](https://github.com/udzura/picoruby-sinatra-covers)
-- [`picoruby-rackup`](https://github.com/bash0C7/picoruby-rackup) and
-  [`picobrick`](https://github.com/bash0C7/picobrick) - **must be
-  checked out as sibling directories of this gem** (this gem's own
-  `mrbgem.rake` resolves them with `File.join(dir, "..", "picoruby-rackup")`
-  / `File.join(dir, "..", "picobrick")`, so it never assumes anything
-  about the consuming project's own directory layout)
+- [`picobrick`](https://github.com/bash0C7/picobrick) - **must be
+  checked out as a sibling directory of this gem** (this gem's own
+  `mrbgem.rake` resolves it with `File.join(dir, "..", "picobrick")`, so
+  it never assumes anything about the consuming project's own directory
+  layout)
 - `mruby-errno` (`Errno::EADDRINUSE`), `mruby-io` (`Kernel#warn`'s `$stderr`)
 
-Consumers must **not** also register `picoruby-socket`,
-`picoruby-rackup`, or `picobrick` as independent top-level `conf.gem`
+Consumers must **not** also register `picoruby-socket` or `picobrick` as
+independent top-level `conf.gem`
 entries in their own build_config - PicoRuby's `mrbgem.rake` init order
 is decided by `conf.gem` declaration order (via topological sort, which
 never revisits an already-registered gem), so an independent entry for
@@ -60,7 +59,7 @@ defaults (an app can still override them with its own `set`):
 | Setting | Value | Why |
 |---|---|---|
 | `server` | `%w[picobrick]` | Sinatra's own default is `%w[webrick]`, which doesn't exist here |
-| `traps` | `false` | PicoRuby's `Kernel` has neither `at_exit` nor `trap`; a fake `at_exit` isn't manufactured here |
+| `traps` | `false` | PicoRuby's `Kernel` has no `at_exit`; a fake one isn't manufactured here |
 
 It also defines `Kernel#warn` (writing to `$stderr`) if the VM doesn't
 already have one, since `run!` uses it to announce startup

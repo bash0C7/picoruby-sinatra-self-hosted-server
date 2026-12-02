@@ -6,7 +6,7 @@
 # そのまま最終形になる。picoruby-sinatra-coversの直後・picoruby-socket
 # (→picoruby-machine→picoruby-require)より前に来るよう、
 # picoruby-sinatra-self-hosted-serverのmrbgem.rakeで依存の並びを固定する
-# (このgem自身はpicobrick・picoruby-rackupに依存してはいけない。依存すると
+# (このgem自身はpicobrickに依存してはいけない。依存すると
 # picoruby-socketのtsort順に引きずられて位置が崩れる)。
 MRuby::Gem::Specification.new("picoruby-loaderror-reset") do |spec|
   spec.license = "MIT"
